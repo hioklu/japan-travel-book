@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kyoto Trip 2025</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#0D9488', // Teal 600
+                        secondary: '#F59E0B', // Amber 500
+                        danger: '#E11D48', // Rose 600
+                        surface: '#FFFFFF',
+                        bg: '#F3F4F6', // Gray 100
+                    },
+                    fontFamily: {
+                        sans: ['"Poppins"', '"Noto Sans TC"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none; /* Prevent pull-to-refresh on mobile */
+        }
+        
+        /* Hide Scrollbar but keep functionality */
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Card Animation */
+        .trip-card {
+            transition: transform 0.2s ease, opacity 0.3s ease;
+        }
+        .trip-card:active {
+            transform: scale(0.98);
+        }
+        
+        /* Completed State */
+        .completed {
+            opacity: 0.6;
+            filter: grayscale(100%);
+        }
+        .completed .title-text {
+            text-decoration: line-through;
+        }
+
+        /* Map Button Pulse */
+        .map-btn-pulse {
+            box-shadow: 0 0 0 0 rgba(13, 148, 136, 0.7);
+            animation: pulse-teal 2s infinite;
+        }
+        @keyframes pulse-teal {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(13, 148, 136, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(13, 148, 136, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(13, 148, 136, 0); }
+        }
+
+        /* Tab Active Indicator */
+        .tab-active {
+            background-color: #0D9488;
+            color: white;
+            font-weight: 600;
+            box-shadow: 0 4px 6px -1px rgba(13, 148, 136, 0.4);
+        }
+        .tab-inactive {
+            background-color: white;
+            color: #6B7280;
+        }
+    </style>
+</head>
+<body class="bg-bg text-gray-800 font-sans h-screen flex flex-col overflow-hidden">
+
+    <header class="bg-surface shadow-sm z-20 flex-none pb-2">
+        <div class="px-5 pt-6 pb-2 flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-900 tracking-tight">Kyoto Trip <span class="text-primary">2025</span></h1>
+                <p class="text-xs text-gray-500 font-medium mt-0.5">關西・京都・大阪・神戶</p>
+            </div>
+            <div id="progress-indicator" class="text-xs font-bold text-primary bg-teal-50 px-3 py-1 rounded-full border border-teal-100">
+                DAY 1
+            </div>
+        </div>
+
+        <div class="mt-2 w-full overflow-x-auto hide-scrollbar px-4 pb-2" id="date-tabs-container">
+            <div class="flex space-x-3" id="date-tabs-wrapper">
+                </div>
+        </div>
+    </header>
+
+    <main class="flex-1 overflow-y-auto relative scroll-smooth bg-bg" id="main-content">
+        <div class="px-4 py-6 pb-24 max-w-2xl mx-auto" id="timeline-container">
+            </div>
+    </main>
+
+    <nav class="fixed bottom-0 w-full bg-surface/90 backdrop-blur-md border-t border-gray-200 z-30 pb-safe">
+        <div class="flex justify-around items-center h-16">
+            <button class="flex flex-col items-center justify-center w-full h-full text-primary" onclick="alert('目前就在行程頁面囉！')">
+                <i class="fa-solid fa-map-location-dot text-xl mb-1"></i>
+                <span class="text-[10px] font-medium">行程</span>
+            </button>
+            <button class="flex flex-col items-center justify-center w-full h-full text-gray-400 hover:text-primary transition-colors" onclick="resetProgress()">
+                <i class="fa-solid fa-rotate-right text-xl mb-1"></i>
+                <span class="text-[10px] font-medium">重置狀態</span>
+            </button>
+        </div>
+    </nav>
+
+    <script>
+        // 1. DATA PREPARATION
+        // Raw Data from user input, parsed manually into structure
+        const rawData = [
+            { location: "嵐山小火車", start: "2025/11/20 15:15", end: "15:45", type: "transport" },
+            { location: "竹林小徑", start: "2025/11/20 10:00", end: "12:00", type: "sight" },
+            { location: "嵐山大街", start: "2025/11/20 12:00", end: "14:00", type: "food" }, // Usually food here
+            { location: "嵐山公園", start: "2025/11/20 14:00", end: "15:30", type: "sight" },
+            { location: "金閣寺", start: "2025/11/21 09:00", end: "10:30", type: "sight" },
+            { location: "下鴨神社 (含午餐)", start: "2025/11/21 11:00", end: "13:30", type: "food" },
+            { location: "teamlab", start: "2025/11/17 09:00", end: "12:00", type: "sight" },
+            { location: "錦市場", start: "2025/11/17 12:00", end: "14:00", type: "food" },
+            { location: "二條城", start: "2025/11/17 14:00", end: "16:00", type: "sight" },
+            { location: "搭車 (前往嵐山)", start: "2025/11/20 09:00", end: "10:00", type: "transport" },
+            { location: "南禪寺", start: "2025/11/21 14:30", end: "16:00", type: "sight" },
+            { location: "京都車站", start: "2025/11/20 15:30", end: "18:00", type: "transport" }, // Going back
+            { location: "任天堂博物館", start: "2025/11/19 09:30", end: "12:30", type: "sight" },
+            { location: "平等院", start: "2025/11/19 14:30", end: "16:00", type: "sight" },
+            { location: "宇治上神社", start: "2025/11/19 12:45", end: "14:15", type: "sight" },
+            { location: "源氏物語博物館", start: "2025/11/19 19:00", end: "20:15", type: "sight" },
+            { location: "清水寺", start: "2025/11/18 05:00", end: "10:15", type: "sight" },
+            { location: "高台寺", start: "2025/11/18 10:15", end: "12:00", type: "sight" },
+            { location: "USJ VIP", start: "2025/11/16 14:00", end: "15:30", type: "important" },
+            { location: "大阪 → 台灣", start: "2025/11/22 11:00", end: "14:15", type: "important" },
+            { location: "蛋 搭飛機", start: "2025/11/13 09:20", end: "11:50", type: "transport" },
+            { location: "道崛頓", start: "2025/11/15 14:00", end: "19:30", type: "food" },
+            { location: "賴 搭飛機", start: "2025/11/15 09:20", end: "11:50", type: "transport" },
+            { location: "蛋 高鐵 → 機場", start: "2025/11/13 06:30", end: "07:30", type: "transport" },
+            { location: "賴 高鐵 → 機場", start: "2025/11/15 06:30", end: "07:30", type: "transport" },
+            { location: "USJ → 京都", start: "2025/11/16 20:00", end: "21:30", type: "transport" },
+            { location: "東橫INN日本橋 (寄放/Checkin)", start: "2025/11/13 13:00", end: "14:00", type: "hotel" },
+            { location: "谷町君 四条烏丸 (入住)", start: "2025/11/16 21:30", end: "22:30", type: "hotel" },
+            { location: "東橫INN日本橋入住", start: "2025/11/15 14:00", end: "15:00", type: "hotel" },
+            { location: "大阪 → USJ", start: "2025/11/16 14:00", end: "15:00", type: "transport" }, // Time conflict in source, adjusted logically
+            { location: "錦市場 (重複行程?)", start: "2025/11/18 12:00", end: "14:00", type: "food" },
+            { location: "河原町", start: "2025/11/18 14:00", end: "16:00", type: "sight" },
+            { location: "住宿 → 金閣寺", start: "2025/11/21 08:00", end: "09:00", type: "transport" },
+            { location: "金閣寺 → 下鴨", start: "2025/11/21 10:30", end: "11:00", type: "transport" },
+            { location: "南禪寺順正", start: "2025/11/21 16:00", end: "18:00", type: "food" },
+            { location: "Eggslut", start: "2025/11/21 06:45", end: "07:45", type: "food" },
+            { location: "京風早餐 旬菜いまり", start: "2025/11/20 07:30", end: "09:00", type: "food" },
+            { location: "下鴨神社 → 南禪寺", start: "2025/11/21 13:30", end: "14:30", type: "transport" },
+            { location: "關西機場 → 住宿", start: "2025/11/13 12:00", end: "13:00", type: "transport" },
+            { location: "住宿 → 神戶", start: "2025/11/13 14:00", end: "15:00", type: "transport" },
+            { location: "Sushi Amato Urananba", start: "2025/11/14 15:10", end: "16:40", type: "food" }
+        ];
+
+        // Process Data
+        const daysMap = {};
+        
+        // Helper to format Date object
+        const getDayKey = (dateStr) => {
+            const date = new Date(dateStr);
+            return `${date.getFullYear()}/${(date.getMonth()+1).toString().padStart(2, '0')}/${date.getDate().toString().padStart(2, '0')}`;
+        };
+
+        const getDayName = (dateStr) => {
+            const days = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+            const date = new Date(dateStr);
+            return `${(date.getMonth()+1)}/${date.getDate()} ${days[date.getDay()]}`;
+        };
+
+        const getTime = (dateStr) => {
+            const date = new Date(dateStr);
+            return date.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute:'2-digit' });
+        };
+
+        // Sort by start time
+        rawData.sort((a, b) => new Date(a.start) - new Date(b.start));
+
+        // Group by Day
+        rawData.forEach(item => {
+            const key = getDayKey(item.start);
+            if (!daysMap[key]) {
+                daysMap[key] = {
+                    date: key,
+                    displayDate: getDayName(item.start),
+                    items: []
+                };
+            }
+            daysMap[key].items.push(item);
+        });
+
+        const sortedDays = Object.values(daysMap).sort((a, b) => new Date(a.date) - new Date(b.date));
+
+        // 2. RENDER FUNCTIONS
+        const tabsContainer = document.getElementById('date-tabs-wrapper');
+        const timelineContainer = document.getElementById('timeline-container');
+        const progressIndicator = document.getElementById('progress-indicator');
+        
+        // State
+        let activeDayIndex = 0;
+
+        // Init function
+        function init() {
+            // Load saved state
+            const savedIndex = localStorage.getItem('tripActiveDay');
+            if (savedIndex !== null && parseInt(savedIndex) < sortedDays.length) {
+                activeDayIndex = parseInt(savedIndex);
+            }
+
+            renderTabs();
+            renderTimeline(activeDayIndex);
+        }
+
+        function renderTabs() {
+            tabsContainer.innerHTML = '';
+            sortedDays.forEach((day, index) => {
+                const btn = document.createElement('button');
+                const isActive = index === activeDayIndex;
+                btn.className = `flex-none px-4 py-2 rounded-full text-sm transition-all duration-200 border whitespace-nowrap ${isActive ? 'tab-active border-primary' : 'tab-inactive border-gray-200'}`;
+                btn.innerHTML = day.displayDate;
+                btn.onclick = () => switchDay(index);
+                tabsContainer.appendChild(btn);
+            });
+            
+            // Scroll active tab into view
+            const activeTab = tabsContainer.children[activeDayIndex];
+            if(activeTab) {
+                activeTab.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+            }
+        }
+
+        function switchDay(index) {
+            activeDayIndex = index;
+            localStorage.setItem('tripActiveDay', index);
+            renderTabs();
+            // Simple fade out/in effect
+            timelineContainer.style.opacity = '0';
+            setTimeout(() => {
+                renderTimeline(index);
+                timelineContainer.style.opacity = '1';
+            }, 150);
+        }
+
+        function renderTimeline(dayIndex) {
+            const dayData = sortedDays[dayIndex];
+            progressIndicator.innerText = `DAY ${dayIndex + 1}`;
+            timelineContainer.innerHTML = '';
+
+            if (!dayData) return;
+
+            // Empty state check
+            if (dayData.items.length === 0) {
+                timelineContainer.innerHTML = '<div class="text-center text-gray-400 mt-10">今日無行程</div>';
+                return;
+            }
+
+            dayData.items.forEach((item, idx) => {
+                // Determine Styles based on type
+                let icon = 'fa-location-dot';
+                let iconColor = 'text-primary';
+                let bgColor = 'bg-white';
+                let borderColor = 'border-l-4 border-gray-200'; // Default border
+
+                if (item.type === 'food') {
+                    icon = 'fa-utensils';
+                    iconColor = 'text-secondary';
+                    borderColor = 'border-l-4 border-amber-400';
+                } else if (item.type === 'transport') {
+                    icon = 'fa-train-subway';
+                    iconColor = 'text-gray-500';
+                    if(item.location.includes('飛機')) icon = 'fa-plane';
+                } else if (item.type === 'important') {
+                    icon = 'fa-star';
+                    iconColor = 'text-danger';
+                    borderColor = 'border-l-4 border-rose-500';
+                    bgColor = 'bg-red-50';
+                } else if (item.type === 'hotel') {
+                    icon = 'fa-bed';
+                    iconColor = 'text-indigo-500';
+                    borderColor = 'border-l-4 border-indigo-500';
+                }
+
+                // Check LocalStorage for completion status
+                const itemId = `${dayData.date}-${idx}-${item.location}`; // Unique ID
+                const isCompleted = localStorage.getItem(itemId) === 'true';
+
+                // Build Card HTML
+                const card = document.createElement('div');
+                card.className = `trip-card relative flex items-start p-4 mb-4 rounded-xl shadow-sm border border-gray-100 ${bgColor} ${borderColor} ${isCompleted ? 'completed' : ''}`;
+                card.onclick = (e) => {
+                    if(e.target.closest('button')) return; // Don't toggle if clicking button
+                    toggleComplete(card, itemId);
+                };
+
+                // Time formatting
+                const startTime = getTime(item.start);
+                // Simple duration calculation if needed, or use end time
+                // Using end time from raw string for display to match request format exactly
+                const displayTimeRange = `${startTime} - ${item.end}`;
+
+                card.innerHTML = `
+                    <div class="flex-none w-14 pt-1 mr-3 text-center">
+                        <div class="text-sm font-bold text-gray-700 font-sans">${startTime}</div>
+                        <div class="text-[10px] text-gray-400 mt-1 flex justify-center">
+                            <i class="fa-solid ${icon} ${iconColor} text-lg"></i>
+                        </div>
+                    </div>
+                    
+                    <div class="flex-1 min-w-0">
+                        <h3 class="title-text text-base font-bold text-gray-800 leading-tight mb-1 truncate pr-2">${item.location}</h3>
+                        <p class="text-xs text-gray-500 mb-2 font-medium">
+                            <i class="fa-regular fa-clock mr-1"></i> ${displayTimeRange}
+                        </p>
+                        
+                        <div class="flex gap-2 mt-2">
+                            <button onclick="openMap('${item.location}')" class="flex-1 bg-white border border-gray-200 text-gray-600 hover:text-primary hover:border-primary text-xs py-1.5 px-3 rounded-lg shadow-sm transition-colors flex items-center justify-center gap-1.5 active:bg-gray-50">
+                                <i class="fa-solid fa-map-pin text-xs"></i> 導航
+                            </button>
+                            ${item.type === 'food' ? `
+                            <button onclick="searchFood('${item.location}')" class="flex-1 bg-amber-50 border border-amber-200 text-amber-600 text-xs py-1.5 px-3 rounded-lg shadow-sm transition-colors flex items-center justify-center gap-1.5 active:bg-amber-100">
+                                <i class="fa-brands fa-google"></i> 食記
+                            </button>` : ''}
+                        </div>
+                    </div>
+                    
+                    ${isCompleted ? '<div class="absolute top-2 right-2 text-green-500"><i class="fa-solid fa-circle-check"></i></div>' : ''}
+                `;
+
+                timelineContainer.appendChild(card);
+            });
+            
+            // Add a "End of Day" marker
+            const endMarker = document.createElement('div');
+            endMarker.className = "flex justify-center items-center py-6 opacity-50";
+            endMarker.innerHTML = `<div class="w-2 h-2 rounded-full bg-gray-300"></div><div class="w-16 h-px bg-gray-300 mx-2"></div><div class="w-2 h-2 rounded-full bg-gray-300"></div>`;
+            timelineContainer.appendChild(endMarker);
+        }
+
+        // 3. UTILITY FUNCTIONS
+        function toggleComplete(element, id) {
+            const isCurrentlyCompleted = element.classList.contains('completed');
+            if (isCurrentlyCompleted) {
+                element.classList.remove('completed');
+                // Remove check icon logic handled by re-render for simplicity, but here we just toggle visual class
+                const icon = element.querySelector('.fa-circle-check');
+                if(icon) icon.parentElement.remove();
+                localStorage.setItem(id, 'false');
+            } else {
+                element.classList.add('completed');
+                // Add check icon
+                const badge = document.createElement('div');
+                badge.className = 'absolute top-2 right-2 text-green-500';
+                badge.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
+                element.appendChild(badge);
+                localStorage.setItem(id, 'true');
+            }
+        }
+
+        function openMap(query) {
+            const q = encodeURIComponent(query);
+            // Use Google Maps Universal Link
+            window.open(`https://www.google.com/maps/search/?api=1&query=${q}`, '_blank');
+        }
+
+        function searchFood(query) {
+            const q = encodeURIComponent(query + " 食記");
+            window.open(`https://www.google.com/search?q=${q}`, '_blank');
+        }
+
+        function resetProgress() {
+            if(confirm('確定要重置所有行程的完成狀態嗎？')) {
+                localStorage.clear();
+                location.reload();
+            }
+        }
+
+        // Initialize App
+        document.addEventListener('DOMContentLoaded', init);
+
+    </script>
+</body>
+</html>
